@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Timer } from "lucide-react";
+import { LayoutDashboard, LogOut, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/categories";
 
@@ -15,7 +15,7 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-export function Sidebar() {
+export function Sidebar({ signOutAction }: { signOutAction?: () => Promise<void> }) {
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar p-4 md:flex">
@@ -38,6 +38,17 @@ export function Sidebar() {
           </Link>
         ))}
       </nav>
+      {signOutAction && (
+        <form action={signOutAction} className="mt-auto">
+          <button
+            type="submit"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          >
+            <LogOut className="size-4" />
+            Sair
+          </button>
+        </form>
+      )}
     </aside>
   );
 }

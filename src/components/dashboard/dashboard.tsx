@@ -21,6 +21,7 @@ const PERIODS: { id: Period; label: string }[] = [
 
 export interface DashboardProps {
   today: string;
+  userName: string;
   sessions: Session[];
   books: Book[];
   games: Game[];
@@ -28,7 +29,7 @@ export interface DashboardProps {
   activities: Activity[];
 }
 
-export function Dashboard({ today, sessions, books, games, studyTopics, activities }: DashboardProps) {
+export function Dashboard({ today, userName, sessions, books, games, studyTopics, activities }: DashboardProps) {
   const [period, setPeriod] = useState<Period>("semana");
 
   const summary = periodSummary(sessions, today, period);
@@ -39,7 +40,7 @@ export function Dashboard({ today, sessions, books, games, studyTopics, activiti
   return (
     <>
       <PageHeader
-        title="Olá, Marcus 👋"
+        title={`Olá, ${userName} 👋`}
         description={`${PERIOD_LABEL[period]}: ${formatHours(summary.totalMinutes)} dedicadas`}
         action={
           <div className="flex items-center gap-3">
