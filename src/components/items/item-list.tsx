@@ -151,61 +151,72 @@ export async function ItemList({ kind }: { kind: ItemKind }) {
   );
 }
 
+const ACTIVITY_LIST_LIMIT = 200;
+
 export async function ActivityList() {
-  const activities = await getActivities(200);
+  const fetched = await getActivities(ACTIVITY_LIST_LIMIT + 1);
+  const hasMore = fetched.length > ACTIVITY_LIST_LIMIT;
+  const activities = hasMore ? fetched.slice(0, ACTIVITY_LIST_LIMIT) : fetched;
   const knownTypes = new Set<string>(ACTIVITY_TYPES);
   const extraTypes = Array.from(new Set(activities.map((a) => a.type))).filter((t) => !knownTypes.has(t));
   const filterOptions = [...ACTIVITY_TYPES, ...extraTypes].map((type) => ({ value: type, label: type }));
 
   return (
-    <FilterableItemGrid
-      category="esporte"
-      emptyMessage='Nenhuma atividade ainda. Use o botão "Nova atividade".'
-      filterOptions={filterOptions}
-      filterGroupLabel="Filtrar por tipo de atividade"
-      searchPlaceholder="Buscar atividade..."
-      sortOptions={ACTIVITY_SORT_OPTIONS}
-      items={activities.map((a) => ({
-        filterValue: a.type,
-        searchExtra: a.type,
-        progressValue: a.distanceKm ?? 0,
-        card: {
-          id: a.id,
-          title: a.name,
-          subtitle: dayMonthLabel(a.date),
-          status: a.type,
-          minutes: a.minutes,
-          extra: a.distanceKm ? `${a.distanceKm.toLocaleString("pt-BR")} km` : "—",
-          actions: (
-            <>
-              <ActivityFormDialog
-                activity={a}
-                trigger={{
-                  variant: "outline",
-                  size: "sm",
-                  children: (
-                    <>
-                      <Pencil data-icon="inline-start" />
-                      Editar
-                    </>
-                  ),
-                }}
-              />
-              <ConfirmDelete
-                action={deleteActivity.bind(null, a.id)}
-                title="Excluir atividade?"
-                description={`"${a.name}" será excluída. Isso não pode ser desfeito.`}
-                trigger={{
-                  variant: "ghost",
-                  size: "icon-sm",
-                  "aria-label": `Excluir ${a.name}`,
-                  children: <Trash2 />,
-                }}
-              />
-            </>
-          ),
-        },
-      }))}
-    />
+    <div className="flex flex-col gap-3">
+      {hasMore && (
+        <p className="text-xs text-muted-foreground">
+          Exibindo as {ACTIVITY_LIST_LIMIT} atividades mais recentes.
+        </p>
+      )}
+      <FilterableItemGrid
+        category="esporte"
+        emptyMessage='Nenhuma atividade ainda. Use o botão "Nova atividade".'
+        filterOptions={filterOptions}
+        filterGroupLabel="Filtrar por tipo de atividade"
+        searchPlaceholder="Buscar atividade..."
+        sortOptions={ACTIVITY_SORT_OPTIONS}
+        items={activities.map((a) => ({
+          filterValue: a.type,
+          searchExtra: a.type,
+          progressValue: a.distanceKm ?? 0,
+          card: {
+            id: a.id,
+            title: a.name,
+            subtitle: dayMonthLabel(a.date),
+            status: a.type,
+            minutes: a.minutes,
+            extra: a.distanceKm ? `${a.distanceKm.toLocaleString("pt-BR")} km` : "—",
+            actions: (
+              <>
+                <ActivityFormDialog
+                  activity={a}
+                  trigger={{
+                    variant: "outline",
+                    size: "sm",
+                    children: (
+                      <>
+                        <Pencil data-icon="inline-start" />
+                        Editar
+                      </>
+                    ),
+                  }}
+                />
+                <ConfirmDelete
+                  action={deleteActivity.bind(null, a.id)}
+                  title="Excluir atividade?"
+                  description={`"${a.name}" será excluída. Isso não pode ser desfeito.`}
+                  trigger={{
+                    variant: "ghost",
+                    size: "icon-sm",
+                    "aria-label": `Excluir ${a.name}`,
+                    children: <Trash2 />,
+                  }}
+                />
+              </>
+            ),
+          },
+        }))}
+      />
+    </div>
   );
 }
