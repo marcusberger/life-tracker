@@ -53,6 +53,14 @@ function revalidateAll() {
   revalidatePath("/", "layout");
 }
 
+function statusTransitionMessage(kind: ItemKind, nextStatus: string): string {
+  const meta = ITEM_KINDS[kind];
+  if (nextStatus === meta.doneStatus) {
+    return `Tempo registrado e ${meta.noun} marcado como ${statusLabel(nextStatus).toLowerCase()}.`;
+  }
+  return `Tempo registrado e status alterado para ${statusLabel(nextStatus)}.`;
+}
+
 const kindSchema = z.enum(ITEM_KIND_IDS);
 
 // ---------------------------------------------------------------------------
@@ -180,19 +188,27 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
   });
   if (error) return dbError(error, "logSession(insert)");
 
+  const meta = ITEM_KINDS[s.kind];
+  const reachedCompletion =
+    newProgress !== undefined &&
+    (s.kind === "book"
+      ? item.total_pages != null && item.total_pages > 0 && newProgress >= item.total_pages
+      : newProgress >= 100);
+
+  let nextStatus: string | undefined;
+  if (reachedCompletion && item.status !== meta.doneStatus) {
+    nextStatus = meta.doneStatus;
+  } else if (!reachedCompletion && item.status === meta.idleStatus) {
+    nextStatus = meta.activeStatus;
+  }
+
   let successMessage = "Tempo registrado.";
 
   if (newProgress !== undefined) {
     const column = s.kind === "book" ? "pages_read" : "progress";
-    const meta = ITEM_KINDS[s.kind];
-    const reachedCompletion =
-      s.kind === "book"
-        ? Boolean(item.total_pages && item.total_pages > 0 && newProgress >= item.total_pages)
-        : newProgress >= 100;
-    const autoCompleted = reachedCompletion && item.status !== meta.doneStatus;
     const patch: Record<string, string | number> = { [column]: newProgress };
-    if (autoCompleted) {
-      patch.status = meta.doneStatus;
+    if (nextStatus) {
+      patch.status = nextStatus;
     }
 
     let query = supabase.from(ITEM_TABLE[s.kind]).update(patch).eq("id", s.itemId);
@@ -216,8 +232,25 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
       };
     }
 
-    if (autoCompleted) {
-      successMessage = `Tempo registrado e ${meta.noun} marcado como ${statusLabel(meta.doneStatus).toLowerCase()}.`;
+    if (nextStatus) {
+      successMessage = statusTransitionMessage(s.kind, nextStatus);
+    }
+  } else if (nextStatus) {
+    // Mesmo sem alterar o campo de progresso, inicia/retoma um item pendente ou pausado.
+    const { data: updated, error: statusError } = await supabase
+      .from(ITEM_TABLE[s.kind])
+      .update({ status: nextStatus })
+      .eq("id", s.itemId)
+      .eq("status", item.status)
+      .select("id");
+
+    if (statusError) {
+      console.error("[actions] logSession(status):", statusError.message);
+      revalidateAll();
+      return { ok: true, warning: true, message: "Tempo registrado, mas não foi possível atualizar o status." };
+    }
+    if (updated?.length) {
+      successMessage = statusTransitionMessage(s.kind, nextStatus);
     }
   }
 

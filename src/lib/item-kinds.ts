@@ -15,6 +15,10 @@ interface ItemKindMeta<S extends string> {
   noun: string;
   newLabel: string;
   statuses: StatusOption<S>[];
+  /** Status "em andamento" (recebe transição automática ao iniciar sessão) */
+  activeStatus: S;
+  /** Status não iniciado / pausado (transiciona para `activeStatus` ao registrar tempo) */
+  idleStatus: S;
   /** Status considerado "concluído" (fica no fim das listas de registro rápido) */
   doneStatus: S;
 }
@@ -48,6 +52,8 @@ export const ITEM_KINDS: {
     noun: "livro",
     newLabel: "Novo livro",
     statuses: BOOK_STATUSES,
+    activeStatus: "lendo",
+    idleStatus: "quero-ler",
     doneStatus: "lido",
   },
   game: {
@@ -56,6 +62,8 @@ export const ITEM_KINDS: {
     noun: "jogo",
     newLabel: "Novo jogo",
     statuses: GAME_STATUSES,
+    activeStatus: "jogando",
+    idleStatus: "backlog",
     doneStatus: "zerado",
   },
   study: {
@@ -64,6 +72,8 @@ export const ITEM_KINDS: {
     noun: "tópico",
     newLabel: "Novo tópico",
     statuses: STUDY_STATUSES,
+    activeStatus: "estudando",
+    idleStatus: "pausado",
     doneStatus: "concluido",
   },
 };
@@ -76,6 +86,15 @@ const STATUS_LABELS: Record<string, string> = Object.fromEntries(
 
 export function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status;
+}
+
+/** Ordem de prioridade dos status na listagem: em andamento (0), pendente/pausado (1), concluído (2). */
+export function statusRank(kind: ItemKind, status: string): number {
+  const meta = ITEM_KINDS[kind];
+  if (status === meta.activeStatus) return 0;
+  if (status === meta.idleStatus) return 1;
+  if (status === meta.doneStatus) return 2;
+  return 3;
 }
 
 export const ACTIVITY_TYPES = [
