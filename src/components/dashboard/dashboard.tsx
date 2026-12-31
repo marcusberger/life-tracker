@@ -6,8 +6,9 @@ import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { currentStreak, PERIOD_LABEL, periodSummary, timeSeries, heatmap } from "@/lib/stats";
 import { formatHours } from "@/lib/dates";
-import type { Activity, Book, Game, Period, Session, StudyTopic } from "@/lib/types";
+import type { Activity, Book, Game, Period, Session, StudyTopic, WeeklyGoals } from "@/lib/types";
 import { CategoryStatCards } from "./category-stat-cards";
+import { WeeklyGoalsCard } from "./weekly-goals-card";
 import { HoursChart } from "./hours-chart";
 import { DistributionChart } from "./distribution-chart";
 import { ActivityHeatmap } from "./activity-heatmap";
@@ -27,9 +28,19 @@ export interface DashboardProps {
   games: Game[];
   studyTopics: StudyTopic[];
   activities: Activity[];
+  weeklyGoals: WeeklyGoals;
 }
 
-export function Dashboard({ today, userName, sessions, books, games, studyTopics, activities }: DashboardProps) {
+export function Dashboard({
+  today,
+  userName,
+  sessions,
+  books,
+  games,
+  studyTopics,
+  activities,
+  weeklyGoals,
+}: DashboardProps) {
   const [period, setPeriod] = useState<Period>("semana");
 
   const summary = periodSummary(sessions, today, period);
@@ -68,6 +79,8 @@ export function Dashboard({ today, userName, sessions, books, games, studyTopics
 
       <div className="flex flex-col gap-4">
         <CategoryStatCards summary={summary} />
+
+        <WeeklyGoalsCard sessions={sessions} today={today} goals={weeklyGoals} />
 
         <div className="grid gap-4 lg:grid-cols-3">
           <HoursChart data={series} className="lg:col-span-2" />

@@ -103,3 +103,34 @@ export const activitySchema = refineDuration(
 );
 
 export const bookSearchSchema = z.string().trim().min(2, "Digite pelo menos 2 letras.").max(200);
+
+const MAX_WEEK_MINUTES = 7 * 24 * 60;
+
+export const weeklyGoalsSchema = z
+  .object({
+    leituraHours: optionalInt(0, 168).transform((v) => v ?? 0),
+    leituraMinutes: optionalInt(0, 59).transform((v) => v ?? 0),
+    jogosHours: optionalInt(0, 168).transform((v) => v ?? 0),
+    jogosMinutes: optionalInt(0, 59).transform((v) => v ?? 0),
+    estudosHours: optionalInt(0, 168).transform((v) => v ?? 0),
+    estudosMinutes: optionalInt(0, 59).transform((v) => v ?? 0),
+    esporteHours: optionalInt(0, 168).transform((v) => v ?? 0),
+    esporteMinutes: optionalInt(0, 59).transform((v) => v ?? 0),
+  })
+  .transform((v) => ({
+    leitura: v.leituraHours * 60 + v.leituraMinutes,
+    jogos: v.jogosHours * 60 + v.jogosMinutes,
+    estudos: v.estudosHours * 60 + v.estudosMinutes,
+    esporte: v.esporteHours * 60 + v.esporteMinutes,
+  }))
+  .superRefine((goals, ctx) => {
+    for (const cat of ["leitura", "jogos", "estudos", "esporte"] as const) {
+      if (goals[cat] > MAX_WEEK_MINUTES) {
+        ctx.addIssue({ code: "custom", path: [cat], message: "O máximo por categoria é 168 horas." });
+      }
+    }
+    const total = goals.leitura + goals.jogos + goals.estudos + goals.esporte;
+    if (total > MAX_WEEK_MINUTES) {
+      ctx.addIssue({ code: "custom", message: "A soma das metas não pode passar de 168 horas na semana." });
+    }
+  });

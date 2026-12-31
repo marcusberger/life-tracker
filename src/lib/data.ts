@@ -6,7 +6,7 @@ import * as mock from "./mock-data";
 import { minutesByItem } from "./items";
 import { isSupabaseConfigured } from "./supabase/config";
 import { idSchema } from "./validation";
-import type { Activity, Book, CategoryId, Game, Session, SessionEntry, StudyTopic } from "./types";
+import type { Activity, Book, CategoryId, Game, Session, SessionEntry, StudyTopic, WeeklyGoals } from "./types";
 
 /**
  * Camada de acesso a dados. Usa o Supabase quando configurado,
@@ -92,6 +92,7 @@ export interface DashboardData {
   games: Game[];
   studyTopics: StudyTopic[];
   activities: Activity[];
+  weeklyGoals: WeeklyGoals;
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
@@ -104,6 +105,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       games: mock.games,
       studyTopics: mock.studyTopics,
       activities: mock.activities,
+      weeklyGoals: mock.weeklyGoals,
     };
   }
 
@@ -112,7 +114,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   // Período "ano" compara com os 365 dias anteriores
   const since = addDays(today, -730);
 
-  const [daily, books, games, studyTopics, lastActivity] = await Promise.all([
+  const [daily, books, games, studyTopics, lastActivity, weeklyGoalsRes] = await Promise.all([
     fetchAll<{ date: string; category: CategoryId; minutes: number }>((from, to) =>
       supabase.from("daily_totals").select("date, category, minutes").gte("date", since).order("date").range(from, to),
     ),
@@ -120,7 +122,24 @@ export async function getDashboardData(): Promise<DashboardData> {
     supabase.from("games").select("*").eq("status", "jogando").limit(1),
     supabase.from("study_topics").select("*").eq("status", "estudando").limit(1),
     supabase.from("activities").select("*").order("date", { ascending: false }).limit(1),
+    supabase.from("weekly_goals").select("category, minutes"),
   ]);
+
+  const queryError = books.error ?? games.error ?? studyTopics.error ?? lastActivity.error;
+  if (queryError) throw new Error(queryError.message);
+
+  const weeklyGoals: WeeklyGoals = {};
+  if (weeklyGoalsRes.error) {
+    if (weeklyGoalsRes.error.code === "PGRST205" || weeklyGoalsRes.error.code === "42P01") {
+      console.warn("[data] Tabela weekly_goals ausente; execute supabase/migrations/0002_weekly_goals.sql.");
+    } else {
+      throw new Error(weeklyGoalsRes.error.message);
+    }
+  } else {
+    for (const row of (weeklyGoalsRes.data ?? []) as { category: CategoryId; minutes: number }[]) {
+      if (row.minutes > 0) weeklyGoals[row.category] = row.minutes;
+    }
+  }
 
   return {
     today,
@@ -136,6 +155,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     games: (games.data ?? []).map(toGame),
     studyTopics: (studyTopics.data ?? []).map(toStudy),
     activities: (lastActivity.data ?? []).map(toActivity),
+    weeklyGoals,
   };
 }
 

@@ -4,9 +4,15 @@
  * para que o servidor e o navegador renderizem exatamente o mesmo conteúdo.
  */
 import { addDays } from "./dates";
-import type { Activity, Book, CategoryId, Game, Session, StudyTopic } from "./types";
+import type { Activity, Book, CategoryId, Game, Session, StudyTopic, WeeklyGoals } from "./types";
 
 export const MOCK_TODAY = "2026-12-29";
+
+export const weeklyGoals: WeeklyGoals = {
+  leitura: 5 * 60,
+  estudos: 7 * 60,
+  esporte: 3 * 60,
+};
 
 export const books: Book[] = [
   { id: "b1", title: "Duna", author: "Frank Herbert", status: "lendo", pagesRead: 412, totalPages: 680 },

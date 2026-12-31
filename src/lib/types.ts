@@ -55,6 +55,9 @@ export interface Activity {
 
 export type Period = "semana" | "mes" | "ano";
 
+/** Meta semanal em minutos por categoria (categorias sem meta ficam omitidas). */
+export type WeeklyGoals = Partial<Record<CategoryId, number>>;
+
 /** Um registro de tempo exibido no histórico de um item. */
 export interface SessionEntry {
   id: string;

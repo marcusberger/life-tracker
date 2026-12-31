@@ -1,5 +1,6 @@
+import { CATEGORIES } from "./categories";
 import { addDays, dayMonthLabel, monthLabel, parseISODate, weekdayLabel } from "./dates";
-import type { CategoryId, Period, Session } from "./types";
+import type { CategoryId, Period, Session, WeeklyGoals } from "./types";
 
 export type CategoryTotals = Record<CategoryId, number>;
 
@@ -101,4 +102,75 @@ export function currentStreak(sessions: Session[], today: string): number {
 export function percentChange(current: number, previous: number): number | null {
   if (previous === 0) return null;
   return Math.round(((current - previous) / previous) * 100);
+}
+
+export interface CategoryGoalProgress {
+  category: CategoryId;
+  currentMinutes: number;
+  goalMinutes: number;
+  /** Percentual concluído (pode ultrapassar 100 quando supera a meta) */
+  percent: number;
+  remainingMinutes: number;
+  completed: boolean;
+}
+
+export interface WeeklyGoalsSummary {
+  /** Segunda-feira (YYYY-MM-DD) da semana atual */
+  weekStart: string;
+  /** Domingo (YYYY-MM-DD) da semana atual */
+  weekEnd: string;
+  items: CategoryGoalProgress[];
+  /** Soma dos minutos realizados apenas nas categorias com meta ativa */
+  totalCurrentMinutes: number;
+  totalGoalMinutes: number;
+  totalPercent: number;
+}
+
+/** Calcula o progresso das metas na semana atual do calendário (segunda a domingo). */
+export function weeklyGoalsSummary(
+  sessions: Session[],
+  today: string,
+  goals: WeeklyGoals,
+): WeeklyGoalsSummary {
+  const dow = parseISODate(today).getUTCDay();
+  const daysSinceMonday = (dow + 6) % 7;
+  const weekStart = addDays(today, -daysSinceMonday);
+  const weekEnd = addDays(weekStart, 6);
+
+  const weekTotals = totalsByCategory(
+    sessions.filter((s) => s.date >= weekStart && s.date <= weekEnd),
+  );
+
+  const items: CategoryGoalProgress[] = [];
+  let totalCurrentMinutes = 0;
+  let totalGoalMinutes = 0;
+
+  for (const { id } of CATEGORIES) {
+    const goalMinutes = goals[id];
+    if (!goalMinutes || goalMinutes <= 0) continue;
+    const currentMinutes = weekTotals[id];
+    const percent = Math.round((currentMinutes / goalMinutes) * 100);
+    const remainingMinutes = Math.max(0, goalMinutes - currentMinutes);
+    items.push({
+      category: id,
+      currentMinutes,
+      goalMinutes,
+      percent,
+      remainingMinutes,
+      completed: currentMinutes >= goalMinutes,
+    });
+    totalCurrentMinutes += currentMinutes;
+    totalGoalMinutes += goalMinutes;
+  }
+
+  const totalPercent = totalGoalMinutes > 0 ? Math.round((totalCurrentMinutes / totalGoalMinutes) * 100) : 0;
+
+  return {
+    weekStart,
+    weekEnd,
+    items,
+    totalCurrentMinutes,
+    totalGoalMinutes,
+    totalPercent,
+  };
 }

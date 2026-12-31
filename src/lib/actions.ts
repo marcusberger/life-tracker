@@ -16,7 +16,9 @@ import {
   idSchema,
   sessionSchema,
   studySchema,
+  weeklyGoalsSchema,
 } from "./validation";
+import type { CategoryId } from "./types";
 
 /**
  * Server Actions dos formulários. Todas validam a entrada no servidor e usam o
@@ -32,7 +34,12 @@ const DEMO_MODE: ActionState = {
 const GENERIC_ERROR = "Não foi possível salvar. Tente novamente.";
 
 function invalid(error: z.ZodError): ActionState {
-  return { ok: false, message: "Confira os campos destacados.", fieldErrors: z.flattenError(error).fieldErrors };
+  const flat = z.flattenError(error);
+  return {
+    ok: false,
+    message: flat.formErrors[0] ?? "Confira os campos destacados.",
+    fieldErrors: flat.fieldErrors,
+  };
 }
 
 function invalidField(name: string, message: string): ActionState {
@@ -308,6 +315,53 @@ export async function deleteActivity(id: string): Promise<ActionState> {
 
   revalidateAll();
   return { ok: true, message: "Atividade excluída." };
+}
+
+// ---------------------------------------------------------------------------
+// Metas semanais por categoria
+// ---------------------------------------------------------------------------
+
+const GOAL_CATEGORIES: readonly CategoryId[] = ["leitura", "jogos", "estudos", "esporte"];
+
+export async function saveWeeklyGoals(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+
+  const parsed = weeklyGoalsSchema.safeParse(fieldsOf(formData));
+  if (!parsed.success) return invalid(parsed.error);
+  const goals = parsed.data;
+
+  const { supabase, user } = await requireUser();
+  const updatedAt = new Date().toISOString();
+
+  const toUpsert: { user_id: string; category: CategoryId; minutes: number; updated_at: string }[] = [];
+  const toDelete: CategoryId[] = [];
+
+  for (const category of GOAL_CATEGORIES) {
+    const minutes = goals[category];
+    if (minutes > 0) {
+      toUpsert.push({ user_id: user.id, category, minutes, updated_at: updatedAt });
+    } else {
+      toDelete.push(category);
+    }
+  }
+
+  const ops = [];
+  if (toUpsert.length > 0) {
+    ops.push(supabase.from("weekly_goals").upsert(toUpsert, { onConflict: "user_id,category" }));
+  }
+  if (toDelete.length > 0) {
+    ops.push(supabase.from("weekly_goals").delete().eq("user_id", user.id).in("category", toDelete));
+  }
+
+  const results = await Promise.all(ops);
+  const error = results.find((r) => r.error)?.error;
+  if (error) return dbError(error, "saveWeeklyGoals");
+
+  revalidateAll();
+  return {
+    ok: true,
+    message: toUpsert.length > 0 ? "Metas semanais salvas." : "Metas semanais removidas.",
+  };
 }
 
 // ---------------------------------------------------------------------------
