@@ -1,45 +1,17 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { requireUser, todayISO, type SupabaseClient } from "./auth";
 import { addDays } from "./dates";
+import { toLoggable, type ItemKind, type LoggableItem } from "./item-kinds";
 import * as mock from "./mock-data";
 import { minutesByItem } from "./items";
 import { isSupabaseConfigured } from "./supabase/config";
-import { createClient } from "./supabase/server";
-import type { Activity, Book, CategoryId, Game, Session, StudyTopic } from "./types";
+import { idSchema } from "./validation";
+import type { Activity, Book, CategoryId, Game, Session, SessionEntry, StudyTopic } from "./types";
 
 /**
  * Camada de acesso a dados. Usa o Supabase quando configurado,
  * senão cai nos dados de exemplo (mock-data.ts).
  */
-
-const TIMEZONE = process.env.APP_TIMEZONE ?? "America/Sao_Paulo";
-
-type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
-
-interface CurrentUser {
-  id: string;
-  name: string;
-}
-
-async function requireUser(): Promise<{ supabase: SupabaseClient; user: CurrentUser }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const name =
-    (user.user_metadata?.name as string | undefined) ??
-    (user.user_metadata?.full_name as string | undefined) ??
-    user.email?.split("@")[0] ??
-    "você";
-  return { supabase, user: { id: user.id, name } };
-}
-
-/** Data de hoje (YYYY-MM-DD) no fuso do usuário. Só chamar depois de uma leitura dinâmica. */
-function todayISO() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(new Date());
-}
 
 /** Busca todas as linhas, paginando (o Supabase limita a 1000 por requisição). */
 async function fetchAll<T>(
@@ -66,6 +38,7 @@ type BookRow = {
   status: Book["status"];
   pages_read: number;
   total_pages: number | null;
+  cover_url: string | null;
 };
 type GameRow = { id: string; title: string; platform: string | null; status: Game["status"]; progress: number };
 type StudyRow = { id: string; title: string; status: StudyTopic["status"]; progress: number };
@@ -86,6 +59,7 @@ const toBook = (r: BookRow): Book => ({
   status: r.status,
   pagesRead: r.pages_read,
   totalPages: r.total_pages ?? 0,
+  coverUrl: r.cover_url ?? undefined,
 });
 const toGame = (r: GameRow): Game => ({ ...r, platform: r.platform ?? "" });
 const toStudy = (r: StudyRow): StudyTopic => r;
@@ -208,4 +182,102 @@ export async function getActivities(limit = 30): Promise<Activity[]> {
     .limit(limit);
   if (error) throw new Error(error.message);
   return (data as ActivityRow[]).map(toActivity);
+}
+
+// ---------------------------------------------------------------------------
+// Detalhe de item e opções dos formulários de registro de tempo
+// ---------------------------------------------------------------------------
+
+type ItemByKind = { book: Book; game: Game; study: StudyTopic };
+
+export const ITEM_TABLE = { book: "books", game: "games", study: "study_topics" } as const;
+export const SESSION_COLUMN = { book: "book_id", game: "game_id", study: "study_topic_id" } as const;
+
+/** Quantidade máxima de registros exibidos no histórico de um item. */
+export const HISTORY_LIMIT = 100;
+
+export interface ItemDetail<K extends ItemKind> {
+  item: ItemByKind[K];
+  sessions: SessionEntry[];
+  totalMinutes: number;
+  /** Total de registros (pode ser maior que `sessions.length`) */
+  sessionCount: number;
+}
+
+function mapRow<K extends ItemKind>(kind: K, row: unknown): ItemByKind[K] {
+  if (kind === "book") return toBook(row as BookRow) as ItemByKind[K];
+  if (kind === "game") return toGame(row as GameRow) as ItemByKind[K];
+  return toStudy(row as StudyRow) as ItemByKind[K];
+}
+
+export async function getItemDetail<K extends ItemKind>(kind: K, id: string): Promise<ItemDetail<K> | null> {
+  if (!isSupabaseConfigured) {
+    const list: (Book | Game | StudyTopic)[] = { book: mock.books, game: mock.games, study: mock.studyTopics }[kind];
+    const item = list.find((i) => i.id === id);
+    if (!item) return null;
+    const all = mock.sessions
+      .filter((s) => s.itemId === id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return {
+      item: item as ItemByKind[K],
+      sessions: all.slice(0, HISTORY_LIMIT).map(({ id, date, minutes }) => ({ id, date, minutes })),
+      totalMinutes: all.reduce((sum, s) => sum + s.minutes, 0),
+      sessionCount: all.length,
+    };
+  }
+
+  if (!idSchema.safeParse(id).success) return null;
+  const { supabase } = await requireUser();
+  const [itemRes, sessionsRes, totalRes] = await Promise.all([
+    supabase.from(ITEM_TABLE[kind]).select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("sessions")
+      .select("id, date, minutes, notes", { count: "exact" })
+      .eq(SESSION_COLUMN[kind] as string, id)
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_LIMIT),
+    supabase.from("item_totals").select("minutes").eq("item_id", id).maybeSingle(),
+  ]);
+  const error = itemRes.error ?? sessionsRes.error ?? totalRes.error;
+  if (error) throw new Error(error.message);
+  if (!itemRes.data) return null;
+
+  const sessions = (sessionsRes.data ?? []) as { id: string; date: string; minutes: number; notes: string | null }[];
+  return {
+    item: mapRow(kind, itemRes.data),
+    sessions: sessions.map((s) => ({ id: s.id, date: s.date, minutes: s.minutes, notes: s.notes ?? undefined })),
+    totalMinutes: totalRes.data?.minutes ?? 0,
+    sessionCount: sessionsRes.count ?? sessions.length,
+  };
+}
+
+function sortLoggable(items: LoggableItem[]) {
+  return items.sort((a, b) => Number(a.done) - Number(b.done) || a.title.localeCompare(b.title, "pt-BR"));
+}
+
+/** Todos os livros, jogos e tópicos, para o formulário de registro rápido. */
+export async function getLoggableItems(): Promise<LoggableItem[]> {
+  if (!isSupabaseConfigured) {
+    return sortLoggable([
+      ...mock.books.map((b) => toLoggable("book", b)),
+      ...mock.games.map((g) => toLoggable("game", g)),
+      ...mock.studyTopics.map((s) => toLoggable("study", s)),
+    ]);
+  }
+
+  const { supabase } = await requireUser();
+  const [books, games, studies] = await Promise.all([
+    supabase.from("books").select("id, title, author, status, pages_read, total_pages, cover_url"),
+    supabase.from("games").select("id, title, platform, status, progress"),
+    supabase.from("study_topics").select("id, title, status, progress"),
+  ]);
+  const error = books.error ?? games.error ?? studies.error;
+  if (error) throw new Error(error.message);
+
+  return sortLoggable([
+    ...(books.data as BookRow[]).map((r) => toLoggable("book", toBook(r))),
+    ...(games.data as GameRow[]).map((r) => toLoggable("game", toGame(r))),
+    ...(studies.data as StudyRow[]).map((r) => toLoggable("study", toStudy(r))),
+  ]);
 }

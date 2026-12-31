@@ -18,6 +18,8 @@ export interface Book {
   status: BookStatus;
   pagesRead: number;
   totalPages: number;
+  /** Capa (Open Library) */
+  coverUrl?: string;
 }
 
 export type GameStatus = "backlog" | "jogando" | "zerado";
@@ -52,3 +54,11 @@ export interface Activity {
 }
 
 export type Period = "semana" | "mes" | "ano";
+
+/** Um registro de tempo exibido no histórico de um item. */
+export interface SessionEntry {
+  id: string;
+  date: string;
+  minutes: number;
+  notes?: string;
+}

@@ -30,3 +30,17 @@ export function GridSkeleton() {
     </div>
   );
 }
+
+export function DetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Skeleton className="h-5 w-24" />
+      <Skeleton className="h-20 w-full max-w-md" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Skeleton className="h-28" />
+        <Skeleton className="h-28" />
+      </div>
+      <Skeleton className="h-64" />
+    </div>
+  );
+}

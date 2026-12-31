@@ -1,0 +1,325 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { ActionState } from "./action-state";
+import { requireUser, todayISO } from "./auth";
+import { ITEM_TABLE, SESSION_COLUMN } from "./data";
+import { ITEM_KIND_IDS, ITEM_KINDS, type ItemKind } from "./item-kinds";
+import { isSupabaseConfigured } from "./supabase/config";
+import {
+  activitySchema,
+  bookSchema,
+  bookSearchSchema,
+  gameSchema,
+  idSchema,
+  sessionSchema,
+  studySchema,
+} from "./validation";
+
+/**
+ * Server Actions dos formulários. Todas validam a entrada no servidor e usam o
+ * cliente Supabase do usuário logado, então o RLS garante que cada um só altera
+ * os próprios dados.
+ */
+
+const DEMO_MODE: ActionState = {
+  ok: false,
+  message: "Modo de exemplo: configure o Supabase (veja o README) para salvar alterações.",
+};
+
+const GENERIC_ERROR = "Não foi possível salvar. Tente novamente.";
+
+function invalid(error: z.ZodError): ActionState {
+  return { ok: false, message: "Confira os campos destacados.", fieldErrors: z.flattenError(error).fieldErrors };
+}
+
+function invalidField(name: string, message: string): ActionState {
+  return { ok: false, message: "Confira os campos destacados.", fieldErrors: { [name]: [message] } };
+}
+
+function dbError(error: { message: string }, context: string): ActionState {
+  console.error(`[actions] ${context}:`, error.message);
+  return { ok: false, message: GENERIC_ERROR };
+}
+
+function fieldsOf(formData: FormData) {
+  return Object.fromEntries(formData.entries());
+}
+
+function revalidateAll() {
+  // As mudanças afetam o dashboard, as listas e o registro rápido do layout.
+  revalidatePath("/", "layout");
+}
+
+const kindSchema = z.enum(ITEM_KIND_IDS);
+
+// ---------------------------------------------------------------------------
+// Livros, jogos e tópicos de estudo
+// ---------------------------------------------------------------------------
+
+type ItemRow = Record<string, string | number | null>;
+
+function parseItem(
+  kind: ItemKind,
+  fields: Record<string, unknown>,
+): { row: ItemRow; error?: undefined } | { row?: undefined; error: z.ZodError } {
+  if (kind === "book") {
+    const r = bookSchema.safeParse(fields);
+    if (!r.success) return { error: r.error };
+    const b = r.data;
+    return {
+      row: {
+        title: b.title,
+        author: b.author ?? null,
+        status: b.status,
+        pages_read: b.pagesRead,
+        total_pages: b.totalPages ?? null,
+        cover_url: b.coverUrl ?? null,
+      },
+    };
+  }
+  if (kind === "game") {
+    const r = gameSchema.safeParse(fields);
+    if (!r.success) return { error: r.error };
+    const g = r.data;
+    return { row: { title: g.title, platform: g.platform ?? null, status: g.status, progress: g.progress } };
+  }
+  const r = studySchema.safeParse(fields);
+  if (!r.success) return { error: r.error };
+  return { row: { title: r.data.title, status: r.data.status, progress: r.data.progress } };
+}
+
+/** Cria (id = null) ou atualiza um livro, jogo ou tópico. */
+export async function saveItem(
+  kind: ItemKind,
+  id: string | null,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+  if (!kindSchema.safeParse(kind).success) return { ok: false, message: GENERIC_ERROR };
+  if (id !== null && !idSchema.safeParse(id).success) return { ok: false, message: "Item não encontrado." };
+
+  const parsed = parseItem(kind, fieldsOf(formData));
+  if (parsed.error) return invalid(parsed.error);
+
+  const { supabase } = await requireUser();
+  const table = supabase.from(ITEM_TABLE[kind]);
+  const { data, error } =
+    id === null ? await table.insert(parsed.row).select("id") : await table.update(parsed.row).eq("id", id).select("id");
+  if (error) return dbError(error, `saveItem(${kind})`);
+  if (!data?.length) return { ok: false, message: "Item não encontrado." };
+
+  revalidateAll();
+  const noun = ITEM_KINDS[kind].noun;
+  return { ok: true, message: id === null ? `${capitalize(noun)} cadastrado.` : "Alterações salvas." };
+}
+
+/** Exclui um item (e, em cascata, os registros de tempo dele) e volta para a lista. */
+export async function deleteItem(kind: ItemKind, id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+  if (!kindSchema.safeParse(kind).success || !idSchema.safeParse(id).success) {
+    return { ok: false, message: "Item não encontrado." };
+  }
+
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from(ITEM_TABLE[kind]).delete().eq("id", id).select("id");
+  if (error) return dbError(error, `deleteItem(${kind})`);
+  if (!data?.length) return { ok: false, message: "Item não encontrado." };
+
+  revalidateAll();
+  redirect(ITEM_KINDS[kind].href);
+}
+
+// ---------------------------------------------------------------------------
+// Registros de tempo (sessões)
+// ---------------------------------------------------------------------------
+
+export async function logSession(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+
+  const parsed = sessionSchema.safeParse(fieldsOf(formData));
+  if (!parsed.success) return invalid(parsed.error);
+  const s = parsed.data;
+
+  if (!idSchema.safeParse(s.itemId).success) return { ok: false, message: "Escolha um item.", fieldErrors: { itemId: ["Escolha um item."] } };
+
+  const { supabase } = await requireUser();
+  if (s.date > todayISO()) return invalidField("date", "A data não pode estar no futuro.");
+
+  // Confere se o item existe (e é do usuário, via RLS) e valida o progresso.
+  const { data: item, error: itemError } = await supabase
+    .from(ITEM_TABLE[s.kind])
+    .select(s.kind === "book" ? "id, total_pages" : "id")
+    .eq("id", s.itemId)
+    .maybeSingle<{ id: string; total_pages?: number | null }>();
+  if (itemError) return dbError(itemError, "logSession(item)");
+  if (!item) {
+    return { ok: false, message: "Item não encontrado. Ele pode ter sido excluído.", fieldErrors: { itemId: ["Item não encontrado."] } };
+  }
+
+  // Só grava o progresso se o usuário mexeu no campo: um formulário aberto há
+  // tempo (outra aba, PWA em segundo plano) não pode sobrescrever um valor mais novo.
+  const newProgress = s.progress !== undefined && s.progress !== s.progressBefore ? s.progress : undefined;
+  if (newProgress !== undefined) {
+    if (s.kind === "book" && item.total_pages && newProgress > item.total_pages) {
+      return invalidField("progress", `O livro tem ${item.total_pages} páginas.`);
+    }
+    if (s.kind !== "book" && newProgress > 100) {
+      return invalidField("progress", "O máximo é 100%.");
+    }
+  }
+
+  const { error } = await supabase.from("sessions").insert({
+    date: s.date,
+    minutes: s.minutes,
+    notes: s.notes ?? null,
+    [SESSION_COLUMN[s.kind]]: s.itemId,
+  });
+  if (error) return dbError(error, "logSession(insert)");
+
+  if (newProgress !== undefined) {
+    const column = s.kind === "book" ? "pages_read" : "progress";
+    let query = supabase.from(ITEM_TABLE[s.kind]).update({ [column]: newProgress }).eq("id", s.itemId);
+    // Checagem otimista: só atualiza se o progresso ainda é o que o usuário viu.
+    if (s.progressBefore !== undefined) query = query.eq(column, s.progressBefore);
+    const { data: updated, error: progressError } = await query.select("id");
+
+    // A sessão já foi gravada: responde com sucesso parcial (aviso) para o
+    // diálogo fechar e um novo envio não duplicar o registro de tempo.
+    if (progressError) {
+      console.error("[actions] logSession(progress):", progressError.message);
+      revalidateAll();
+      return { ok: true, warning: true, message: "Tempo registrado, mas não foi possível atualizar o progresso." };
+    }
+    if (!updated?.length) {
+      revalidateAll();
+      return {
+        ok: true,
+        warning: true,
+        message: "Tempo registrado. O progresso não foi alterado porque mudou em outro lugar; confira e atualize.",
+      };
+    }
+  }
+
+  revalidateAll();
+  return { ok: true, message: "Tempo registrado." };
+}
+
+export async function deleteSession(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+  if (!idSchema.safeParse(id).success) return { ok: false, message: "Registro não encontrado." };
+
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("sessions").delete().eq("id", id).select("id");
+  if (error) return dbError(error, "deleteSession");
+  if (!data?.length) return { ok: false, message: "Registro não encontrado." };
+
+  revalidateAll();
+  return { ok: true, message: "Registro excluído." };
+}
+
+// ---------------------------------------------------------------------------
+// Atividades físicas (manuais)
+// ---------------------------------------------------------------------------
+
+export async function saveActivity(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+  if (id !== null && !idSchema.safeParse(id).success) return { ok: false, message: "Atividade não encontrada." };
+
+  const parsed = activitySchema.safeParse(fieldsOf(formData));
+  if (!parsed.success) return invalid(parsed.error);
+  const a = parsed.data;
+
+  const { supabase } = await requireUser();
+  if (a.date > todayISO()) return invalidField("date", "A data não pode estar no futuro.");
+
+  const row = { name: a.name, type: a.type, date: a.date, minutes: a.minutes, distance_km: a.distanceKm ?? 0 };
+  const table = supabase.from("activities");
+  const { data, error } =
+    id === null ? await table.insert(row).select("id") : await table.update(row).eq("id", id).select("id");
+  if (error) return dbError(error, "saveActivity");
+  if (!data?.length) return { ok: false, message: "Atividade não encontrada." };
+
+  revalidateAll();
+  return { ok: true, message: id === null ? "Atividade cadastrada." : "Alterações salvas." };
+}
+
+export async function deleteActivity(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured) return DEMO_MODE;
+  if (!idSchema.safeParse(id).success) return { ok: false, message: "Atividade não encontrada." };
+
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("activities").delete().eq("id", id).select("id");
+  if (error) return dbError(error, "deleteActivity");
+  if (!data?.length) return { ok: false, message: "Atividade não encontrada." };
+
+  revalidateAll();
+  return { ok: true, message: "Atividade excluída." };
+}
+
+// ---------------------------------------------------------------------------
+// Busca de livros (Open Library)
+// ---------------------------------------------------------------------------
+
+export interface BookSearchResult {
+  key: string;
+  title: string;
+  author?: string;
+  totalPages?: number;
+  coverUrl?: string;
+}
+
+const openLibraryResponse = z.object({
+  docs: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string(),
+      // Campos opcionais e "sujos" no Open Library: valores inválidos viram undefined.
+      author_name: z.array(z.string()).optional().catch(undefined),
+      number_of_pages_median: z.number().int().positive().optional().catch(undefined),
+      cover_i: z.number().int().positive().optional().catch(undefined),
+    }),
+  ),
+});
+
+export async function searchBooks(query: string): Promise<{ results: BookSearchResult[] } | { error: string }> {
+  if (isSupabaseConfigured) await requireUser();
+
+  const q = bookSearchSchema.safeParse(query);
+  if (!q.success) return { error: q.error.issues[0]?.message ?? "Busca inválida." };
+
+  const url = new URL("https://openlibrary.org/search.json");
+  url.searchParams.set("q", q.data);
+  url.searchParams.set("fields", "key,title,author_name,number_of_pages_median,cover_i");
+  url.searchParams.set("limit", "8");
+
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "LifeTracker/0.1 (projeto pessoal)" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const parsed = openLibraryResponse.safeParse(await res.json());
+    if (!parsed.success) throw new Error("resposta inesperada");
+
+    return {
+      results: parsed.data.docs.map((d) => ({
+        key: d.key,
+        title: d.title.slice(0, 200),
+        author: d.author_name?.slice(0, 2).join(", ").slice(0, 200),
+        totalPages: d.number_of_pages_median,
+        coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : undefined,
+      })),
+    };
+  } catch (e) {
+    console.error("[actions] searchBooks:", e instanceof Error ? e.message : e);
+    return { error: "A busca no Open Library falhou. Preencha os dados manualmente." };
+  }
+}
+
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
