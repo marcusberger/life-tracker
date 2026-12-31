@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { ActionState } from "./action-state";
 import { requireUser, todayISO } from "./auth";
 import { ITEM_TABLE, SESSION_COLUMN } from "./data";
-import { ITEM_KIND_IDS, ITEM_KINDS, type ItemKind } from "./item-kinds";
+import { ITEM_KIND_IDS, ITEM_KINDS, statusLabel, type ItemKind } from "./item-kinds";
 import { isSupabaseConfigured } from "./supabase/config";
 import {
   activitySchema,
@@ -152,9 +152,9 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
   // Confere se o item existe (e é do usuário, via RLS) e valida o progresso.
   const { data: item, error: itemError } = await supabase
     .from(ITEM_TABLE[s.kind])
-    .select(s.kind === "book" ? "id, total_pages" : "id")
+    .select(s.kind === "book" ? "id, status, total_pages" : "id, status")
     .eq("id", s.itemId)
-    .maybeSingle<{ id: string; total_pages?: number | null }>();
+    .maybeSingle<{ id: string; status: string; total_pages?: number | null }>();
   if (itemError) return dbError(itemError, "logSession(item)");
   if (!item) {
     return { ok: false, message: "Item não encontrado. Ele pode ter sido excluído.", fieldErrors: { itemId: ["Item não encontrado."] } };
@@ -180,9 +180,22 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
   });
   if (error) return dbError(error, "logSession(insert)");
 
+  let successMessage = "Tempo registrado.";
+
   if (newProgress !== undefined) {
     const column = s.kind === "book" ? "pages_read" : "progress";
-    let query = supabase.from(ITEM_TABLE[s.kind]).update({ [column]: newProgress }).eq("id", s.itemId);
+    const meta = ITEM_KINDS[s.kind];
+    const reachedCompletion =
+      s.kind === "book"
+        ? Boolean(item.total_pages && item.total_pages > 0 && newProgress >= item.total_pages)
+        : newProgress >= 100;
+    const autoCompleted = reachedCompletion && item.status !== meta.doneStatus;
+    const patch: Record<string, string | number> = { [column]: newProgress };
+    if (autoCompleted) {
+      patch.status = meta.doneStatus;
+    }
+
+    let query = supabase.from(ITEM_TABLE[s.kind]).update(patch).eq("id", s.itemId);
     // Checagem otimista: só atualiza se o progresso ainda é o que o usuário viu.
     if (s.progressBefore !== undefined) query = query.eq(column, s.progressBefore);
     const { data: updated, error: progressError } = await query.select("id");
@@ -202,10 +215,14 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
         message: "Tempo registrado. O progresso não foi alterado porque mudou em outro lugar; confira e atualize.",
       };
     }
+
+    if (autoCompleted) {
+      successMessage = `Tempo registrado e ${meta.noun} marcado como ${statusLabel(meta.doneStatus).toLowerCase()}.`;
+    }
   }
 
   revalidateAll();
-  return { ok: true, message: "Tempo registrado." };
+  return { ok: true, message: successMessage };
 }
 
 export async function deleteSession(id: string): Promise<ActionState> {
