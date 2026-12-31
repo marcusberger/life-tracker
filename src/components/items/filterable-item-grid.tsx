@@ -35,6 +35,8 @@ export interface FilterableItem {
   progressTieBreaker?: number;
 }
 
+const titleCollator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+
 function normalizeText(value: string): string {
   return value
     .normalize("NFD")
@@ -116,7 +118,7 @@ export function FilterableItemGrid({
         case "hours":
           return (
             b.card.minutes - a.card.minutes ||
-            a.card.title.localeCompare(b.card.title, "pt-BR", { sensitivity: "base" }) ||
+            titleCollator.compare(a.card.title, b.card.title) ||
             a.index - b.index
           );
         case "progress":
@@ -127,7 +129,7 @@ export function FilterableItemGrid({
             a.index - b.index
           );
         case "alpha":
-          return a.card.title.localeCompare(b.card.title, "pt-BR", { sensitivity: "base" }) || a.index - b.index;
+          return titleCollator.compare(a.card.title, b.card.title) || a.index - b.index;
       }
     });
 
