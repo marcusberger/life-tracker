@@ -19,19 +19,39 @@ import { useFormAction } from "./use-form-action";
 export function LogTimeDialog({
   items,
   fixedItem,
+  defaultMinutes,
+  onLogged,
   trigger,
+  open,
+  onOpenChange,
 }: {
   items?: LoggableItem[];
   fixedItem?: LoggableItem;
-  trigger: TriggerProps;
+  defaultMinutes?: number;
+  onLogged?: () => void;
+  trigger?: TriggerProps;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
     <FormDialog
       trigger={trigger}
+      open={open}
+      onOpenChange={onOpenChange}
       title="Registrar tempo"
       description={fixedItem ? fixedItem.title : "Quanto tempo você dedicou hoje?"}
     >
-      {(close) => <LogTimeForm items={items ?? []} fixedItem={fixedItem} onSuccess={close} />}
+      {(close) => (
+        <LogTimeForm
+          items={items ?? []}
+          fixedItem={fixedItem}
+          defaultMinutes={defaultMinutes}
+          onSuccess={() => {
+            onLogged?.();
+            close();
+          }}
+        />
+      )}
     </FormDialog>
   );
 }
@@ -41,10 +61,12 @@ const itemKey = (item: Pick<LoggableItem, "kind" | "id">) => `${item.kind}:${ite
 function LogTimeForm({
   items,
   fixedItem,
+  defaultMinutes,
   onSuccess,
 }: {
   items: LoggableItem[];
   fixedItem?: LoggableItem;
+  defaultMinutes?: number;
   onSuccess: () => void;
 }) {
   const uid = useId();
@@ -104,7 +126,7 @@ function LogTimeForm({
         </Field>
       )}
 
-      <DurationFields error={fieldError("minutes") ?? fieldError("hours")} />
+      <DurationFields defaultMinutes={defaultMinutes} error={fieldError("minutes") ?? fieldError("hours")} />
 
       <Field id={id("date")} label="Data" error={fieldError("date")}>
         <Input {...props("date")} type="date" defaultValue={today} max={today} required />

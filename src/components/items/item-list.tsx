@@ -3,6 +3,7 @@ import { ActivityFormDialog } from "@/components/forms/activity-form-dialog";
 import { ConfirmDelete } from "@/components/forms/confirm-delete";
 import { ItemFormDialog } from "@/components/forms/item-form-dialog";
 import { LogTimeDialog } from "@/components/forms/log-time-dialog";
+import { TimerItemButton } from "@/components/forms/timer-controls";
 import type { ItemCardData } from "@/components/item-grid";
 import {
   FilterableItemGrid,
@@ -40,6 +41,7 @@ export function NewItemButton({ kind }: { kind: ItemKind }) {
 }
 
 function toCard(kind: ItemKind, item: Book | Game | StudyTopic, minutes: number): ItemCardData {
+  const loggable = toLoggable(kind, item);
   const base = {
     id: item.id,
     title: item.title,
@@ -47,19 +49,22 @@ function toCard(kind: ItemKind, item: Book | Game | StudyTopic, minutes: number)
     minutes,
     href: `${ITEM_KINDS[kind].href}/${item.id}`,
     actions: (
-      <LogTimeDialog
-        fixedItem={toLoggable(kind, item)}
-        trigger={{
-          variant: "outline",
-          size: "sm",
-          children: (
-            <>
-              <Clock data-icon="inline-start" />
-              Registrar tempo
-            </>
-          ),
-        }}
-      />
+      <>
+        <LogTimeDialog
+          fixedItem={loggable}
+          trigger={{
+            variant: "outline",
+            size: "sm",
+            children: (
+              <>
+                <Clock data-icon="inline-start" />
+                Registrar tempo
+              </>
+            ),
+          }}
+        />
+        <TimerItemButton item={loggable} size="sm" />
+      </>
     ),
   };
 

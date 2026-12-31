@@ -19,29 +19,38 @@ export type TriggerProps = Pick<ComponentProps<typeof Button>, "variant" | "size
 
 /**
  * Diálogo com um formulário. O conteúdo só é montado quando o diálogo abre,
- * então cada abertura começa com o formulário limpo.
+ * então cada abertura começa com o formulário limpo. Aceita `trigger` ou
+ * controle externo via `open` / `onOpenChange`.
  */
 export function FormDialog({
-  trigger: { children: triggerContent, ...triggerProps },
+  trigger,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
   title,
   description,
   children,
 }: {
-  trigger: TriggerProps;
+  trigger?: TriggerProps;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: string;
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = controlledOnOpenChange ?? setUncontrolledOpen;
+  const { children: triggerContent, ...triggerProps } = trigger ?? {};
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button {...triggerProps} />}>{triggerContent}</DialogTrigger>
+      {trigger && <DialogTrigger render={<Button {...triggerProps} />}>{triggerContent}</DialogTrigger>}
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        {children(() => setOpen(false))}
+        {open ? children(() => setOpen(false)) : null}
       </DialogContent>
     </Dialog>
   );

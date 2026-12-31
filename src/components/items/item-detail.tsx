@@ -5,6 +5,7 @@ import { BookCover } from "@/components/book-cover";
 import { ConfirmDelete } from "@/components/forms/confirm-delete";
 import { ItemFormDialog } from "@/components/forms/item-form-dialog";
 import { LogTimeDialog } from "@/components/forms/log-time-dialog";
+import { TimerItemButton } from "@/components/forms/timer-controls";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -80,6 +81,7 @@ export async function ItemDetailView({ kind, id }: { kind: ItemKind; id: string 
               ),
             }}
           />
+          <TimerItemButton item={toLoggable(kind, item)} size="default" />
           <ItemFormDialog
             kind={kind}
             item={item}
