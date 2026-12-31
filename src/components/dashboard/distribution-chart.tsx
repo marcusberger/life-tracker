@@ -28,7 +28,7 @@ export function DistributionChart({ totals }: { totals: CategoryTotals }) {
         <ChartContainer config={chartConfig} className="mx-auto aspect-square h-52">
           <PieChart>
             <ChartTooltip content={<ChartTooltipContent nameKey="category" hideLabel />} />
-            <Pie data={data} dataKey="horas" nameKey="category" innerRadius={60} strokeWidth={4}>
+            <Pie data={data} dataKey="horas" nameKey="category" innerRadius={60} stroke="var(--card)" strokeWidth={4}>
               <Label
                 content={({ viewBox }) => {
                   if (!viewBox || !("cx" in viewBox)) return null;

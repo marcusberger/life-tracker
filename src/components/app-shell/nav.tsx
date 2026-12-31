@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { LayoutDashboard, LogOut, Timer } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/categories";
 
@@ -71,18 +72,49 @@ export function Sidebar({ signOutAction }: { signOutAction?: () => Promise<void>
           </NavLink>
         ))}
       </nav>
-      {signOutAction && (
-        <form action={signOutAction} className="mt-auto">
-          <button
-            type="submit"
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          >
-            <LogOut className="size-4" />
-            Sair
-          </button>
-        </form>
-      )}
+      <div className="mt-auto flex flex-col gap-2 border-t border-sidebar-border pt-3">
+        <div className="flex items-center justify-between px-2 py-1">
+          <span className="text-xs font-medium text-muted-foreground">Tema</span>
+          <ThemeToggle />
+        </div>
+        {signOutAction && (
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <LogOut className="size-4" />
+              Sair
+            </button>
+          </form>
+        )}
+      </div>
     </aside>
+  );
+}
+
+export function MobileHeader({ signOutAction }: { signOutAction?: () => Promise<void> }) {
+  return (
+    <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 px-4 py-2.5 backdrop-blur md:hidden">
+      <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
+        <Timer className="size-4" />
+        Life Tracker
+      </Link>
+      <div className="flex items-center gap-2">
+        <ThemeToggle />
+        {signOutAction && (
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              aria-label="Sair"
+              className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </form>
+        )}
+      </div>
+    </header>
   );
 }
 
