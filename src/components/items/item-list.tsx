@@ -213,7 +213,7 @@ export async function ActivityList() {
                   title="Excluir atividade?"
                   description={`"${a.name}" será excluída. Isso não pode ser desfeito.`}
                   trigger={{
-                    variant: "ghost",
+                    variant: "outline",
                     size: "icon-sm",
                     "aria-label": `Excluir ${a.name}`,
                     children: <Trash2 />,

@@ -7,6 +7,7 @@ import { clearTimerForItem } from "@/lib/timer-store";
 import { ConfirmDelete } from "./confirm-delete";
 import type { TriggerProps } from "./form-dialog";
 
+/** Identifica o erro interno lançado por `redirect()` nas Server Actions do App Router. */
 function isRedirectError(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -54,7 +55,7 @@ export function DeleteItemButton({
       title={`Excluir ${meta.noun}?`}
       description={`"${itemTitle}" e todos os registros de tempo dele serão excluídos. Isso não pode ser desfeito.`}
       trigger={{
-        variant: "ghost",
+        variant: "outline",
         size,
         "aria-label": `Excluir ${itemTitle}`,
         children: <Trash2 />,

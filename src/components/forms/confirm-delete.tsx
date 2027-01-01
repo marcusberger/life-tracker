@@ -15,7 +15,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/action-state";
+import { cn } from "@/lib/utils";
 import type { TriggerProps } from "./form-dialog";
+
+const DESTRUCTIVE_HOVER_BASE =
+  "hover:bg-destructive/10 hover:text-destructive aria-expanded:bg-destructive/10 aria-expanded:text-destructive dark:hover:bg-destructive/20 dark:hover:text-destructive dark:aria-expanded:bg-destructive/20 dark:aria-expanded:text-destructive";
+
+const DESTRUCTIVE_HOVER_BORDER =
+  "hover:border-destructive/30 aria-expanded:border-destructive/30 dark:hover:border-destructive/40 dark:aria-expanded:border-destructive/40";
 
 /** Botão que pede confirmação antes de executar uma ação destrutiva. */
 export function ConfirmDelete({
@@ -31,7 +38,13 @@ export function ConfirmDelete({
   trigger: TriggerProps;
   confirmLabel?: string;
 }) {
-  const { children: triggerContent, ...triggerProps } = trigger;
+  const { children: triggerContent, className, ...triggerProps } = trigger;
+  const triggerClassName = cn(
+    triggerProps.variant === "ghost" && "text-muted-foreground",
+    DESTRUCTIVE_HOVER_BASE,
+    triggerProps.variant === "outline" && DESTRUCTIVE_HOVER_BORDER,
+    className,
+  );
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -50,7 +63,9 @@ export function ConfirmDelete({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button {...triggerProps} />}>{triggerContent}</AlertDialogTrigger>
+      <AlertDialogTrigger render={<Button {...triggerProps} className={triggerClassName} />}>
+        {triggerContent}
+      </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
