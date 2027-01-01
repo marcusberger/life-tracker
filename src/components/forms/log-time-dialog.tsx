@@ -2,14 +2,13 @@
 
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { logSession } from "@/lib/actions";
-import { CATEGORY_BY_ID } from "@/lib/categories";
-import { ITEM_KIND_IDS, ITEM_KINDS, type LoggableItem } from "@/lib/item-kinds";
+import type { LoggableItem } from "@/lib/item-kinds";
 import { DurationFields, localToday } from "./duration-fields";
 import { Field, FormError, fieldProps } from "./field";
 import { FormDialog, FormDialogFooter, type TriggerProps } from "./form-dialog";
+import { LoggableItemSelect, loggableItemKey } from "./loggable-item-select";
 import { useFormAction } from "./use-form-action";
 
 /**
@@ -56,8 +55,6 @@ export function LogTimeDialog({
   );
 }
 
-const itemKey = (item: Pick<LoggableItem, "kind" | "id">) => `${item.kind}:${item.id}`;
-
 function LogTimeForm({
   items,
   fixedItem,
@@ -75,11 +72,11 @@ function LogTimeForm({
   const props = (name: string, hint?: boolean) => fieldProps(id(name), name, fieldError(name), hint);
 
   const [selectedKey, setSelectedKey] = useState(() => {
-    if (fixedItem) return itemKey(fixedItem);
+    if (fixedItem) return loggableItemKey(fixedItem);
     const first = items.find((i) => !i.done) ?? items[0];
-    return first ? itemKey(first) : "";
+    return first ? loggableItemKey(first) : "";
   });
-  const selected = fixedItem ?? items.find((i) => itemKey(i) === selectedKey);
+  const selected = fixedItem ?? items.find((i) => loggableItemKey(i) === selectedKey);
   const today = localToday();
 
   if (!fixedItem && items.length === 0) {
@@ -101,28 +98,13 @@ function LogTimeForm({
 
       {!fixedItem && (
         <Field id={id("item")} label="Item" error={fieldError("itemId") ?? fieldError("kind")}>
-          <NativeSelect
+          <LoggableItemSelect
             id={id("item")}
+            items={items}
             value={selectedKey}
-            onChange={(e) => setSelectedKey(e.target.value)}
-            className="w-full"
-            aria-invalid={fieldError("itemId") ? true : undefined}
-          >
-            {ITEM_KIND_IDS.map((kind) => {
-              const group = items.filter((i) => i.kind === kind);
-              if (group.length === 0) return null;
-              return (
-                <NativeSelectOptGroup key={kind} label={CATEGORY_BY_ID[ITEM_KINDS[kind].category].label}>
-                  {group.map((i) => (
-                    <NativeSelectOption key={i.id} value={itemKey(i)}>
-                      {i.title}
-                      {i.done ? " (concluído)" : ""}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelectOptGroup>
-              );
-            })}
-          </NativeSelect>
+            onChange={setSelectedKey}
+            invalid={Boolean(fieldError("itemId") ?? fieldError("kind"))}
+          />
         </Field>
       )}
 
@@ -134,7 +116,13 @@ function LogTimeForm({
 
       {selected && (
         // `key` reinicia o valor padrão ao trocar de item
-        <ProgressField key={itemKey(selected)} item={selected} props={props} id={id} error={fieldError("progress")} />
+        <ProgressField
+          key={loggableItemKey(selected)}
+          item={selected}
+          props={props}
+          id={id}
+          error={fieldError("progress")}
+        />
       )}
 
       <Field id={id("notes")} label="Anotações" error={fieldError("notes")}>

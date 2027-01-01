@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type KeyboardEvent } from "react";
+import { useId, useState, useTransition, type KeyboardEvent } from "react";
 import { Search } from "lucide-react";
 import { BookCover } from "@/components/book-cover";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { searchBooks, type BookSearchResult } from "@/lib/actions";
 
 /** Busca livros no Open Library e devolve o escolhido para preencher o formulário. */
 export function BookSearch({ onSelect }: { onSelect: (book: BookSearchResult) => void }) {
+  const inputId = useId();
+  const errorId = `${inputId}-error`;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BookSearchResult[] | null>(null);
   const [error, setError] = useState<string>();
@@ -37,18 +39,18 @@ export function BookSearch({ onSelect }: { onSelect: (book: BookSearchResult) =>
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3">
-      <label htmlFor="book-search" className="text-sm font-medium">
+      <label htmlFor={inputId} className="text-sm font-medium">
         Buscar no Open Library
       </label>
       <div className="flex gap-2">
         <Input
-          id="book-search"
+          id={inputId}
           type="search"
           placeholder="Título, autor ou ISBN"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          aria-describedby={error ? "book-search-error" : undefined}
+          aria-describedby={error ? errorId : undefined}
         />
         <Button type="button" variant="secondary" onClick={search} disabled={pending || query.trim().length < 2}>
           <Search data-icon="inline-start" />
@@ -56,7 +58,7 @@ export function BookSearch({ onSelect }: { onSelect: (book: BookSearchResult) =>
         </Button>
       </div>
       {error && (
-        <p id="book-search-error" className="text-xs text-destructive" role="alert">
+        <p id={errorId} className="text-xs text-destructive" role="alert">
           {error}
         </p>
       )}

@@ -13,6 +13,7 @@ export function DashboardSkeleton() {
           <Skeleton key={i} className="h-28" />
         ))}
       </div>
+      <Skeleton className="h-36" />
       <div className="grid gap-4 lg:grid-cols-3">
         <Skeleton className="h-96 lg:col-span-2" />
         <Skeleton className="h-96" />

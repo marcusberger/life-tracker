@@ -1,4 +1,5 @@
-export type CategoryId = "leitura" | "jogos" | "estudos" | "esporte";
+export const CATEGORY_IDS = ["leitura", "jogos", "estudos", "esporte"] as const;
+export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 /** Uma sessão de tempo dedicada a algum item (livro, jogo, tópico ou atividade). */
 export interface Session {

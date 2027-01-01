@@ -30,7 +30,7 @@ function Row({
           <span className="truncate font-medium">{title}</span>
           <span className="shrink-0 text-xs text-muted-foreground">{subtitle}</span>
         </div>
-        {progress !== undefined && <Progress value={progress} />}
+        {progress !== undefined && <Progress value={progress} aria-label={`Progresso de ${title}`} />}
       </div>
     </Link>
   );

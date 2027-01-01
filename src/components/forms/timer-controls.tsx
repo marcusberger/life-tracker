@@ -15,9 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
-import { CATEGORY_BY_ID } from "@/lib/categories";
-import { ITEM_KIND_IDS, ITEM_KINDS, type LoggableItem } from "@/lib/item-kinds";
+import { ITEM_KINDS, type LoggableItem } from "@/lib/item-kinds";
 import {
   clearTimer,
   elapsedToLogMinutes,
@@ -34,8 +32,7 @@ import { cn } from "@/lib/utils";
 import { Field } from "./field";
 import { FormDialog, type TriggerProps } from "./form-dialog";
 import { LogTimeDialog } from "./log-time-dialog";
-
-const itemKey = (item: Pick<LoggableItem, "kind" | "id">) => `${item.kind}:${item.id}`;
+import { LoggableItemSelect, loggableItemKey } from "./loggable-item-select";
 
 /**
  * Botão para iniciar, pausar ou retomar o timer de um item específico (usado nos
@@ -133,7 +130,7 @@ function StartTimerForm({ items, onStarted }: { items: LoggableItem[]; onStarted
   const uid = useId();
   const [selectedKey, setSelectedKey] = useState(() => {
     const first = items.find((i) => !i.done) ?? items[0];
-    return first ? itemKey(first) : "";
+    return first ? loggableItemKey(first) : "";
   });
 
   if (items.length === 0) {
@@ -146,7 +143,7 @@ function StartTimerForm({ items, onStarted }: { items: LoggableItem[]; onStarted
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const chosen = items.find((i) => itemKey(i) === selectedKey);
+    const chosen = items.find((i) => loggableItemKey(i) === selectedKey);
     if (!chosen) return;
     startTimer(chosen);
     onStarted();
@@ -155,27 +152,7 @@ function StartTimerForm({ items, onStarted }: { items: LoggableItem[]; onStarted
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <Field id={`${uid}-item`} label="Item">
-        <NativeSelect
-          id={`${uid}-item`}
-          value={selectedKey}
-          onChange={(e) => setSelectedKey(e.target.value)}
-          className="w-full"
-        >
-          {ITEM_KIND_IDS.map((kind) => {
-            const group = items.filter((i) => i.kind === kind);
-            if (group.length === 0) return null;
-            return (
-              <NativeSelectOptGroup key={kind} label={CATEGORY_BY_ID[ITEM_KINDS[kind].category].label}>
-                {group.map((i) => (
-                  <NativeSelectOption key={i.id} value={itemKey(i)}>
-                    {i.title}
-                    {i.done ? " (concluído)" : ""}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelectOptGroup>
-            );
-          })}
-        </NativeSelect>
+        <LoggableItemSelect id={`${uid}-item`} items={items} value={selectedKey} onChange={setSelectedKey} />
       </Field>
 
       <DialogFooter>

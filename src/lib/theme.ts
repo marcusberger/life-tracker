@@ -18,6 +18,8 @@ const SERVER_SNAPSHOT: { preference: ThemePreference | null; resolved: ResolvedT
 
 const listeners = new Set<() => void>();
 let cachedSnapshot: ThemeSnapshot | null = null;
+let inMemoryPreference: ThemePreference | null = null;
+let stopGlobalListeners: (() => void) | null = null;
 
 function parsePreference(raw: string | null): ThemePreference {
   if (raw === "light" || raw === "dark" || raw === "system") return raw;
@@ -25,6 +27,7 @@ function parsePreference(raw: string | null): ThemePreference {
 }
 
 function readPreference(): ThemePreference {
+  if (inMemoryPreference !== null) return inMemoryPreference;
   if (typeof window === "undefined") return "system";
   try {
     return parsePreference(window.localStorage.getItem(THEME_STORAGE_KEY));
@@ -72,10 +75,8 @@ function emitChange() {
   for (const listener of listeners) listener();
 }
 
-function subscribeTheme(listener: () => void) {
-  listeners.add(listener);
-  const current = computeSnapshot();
-  applyDomTheme(current.preference, current.resolved);
+function startGlobalListeners() {
+  if (stopGlobalListeners || typeof window === "undefined") return;
 
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   const onUpdate = () => {
@@ -89,16 +90,33 @@ function subscribeTheme(listener: () => void) {
 
   const onStorage = (event: StorageEvent) => {
     if (event.key === THEME_STORAGE_KEY || event.key === null) {
+      inMemoryPreference = null;
       onUpdate();
     }
   };
 
   media.addEventListener("change", onUpdate);
   window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
+  stopGlobalListeners = () => {
     media.removeEventListener("change", onUpdate);
     window.removeEventListener("storage", onStorage);
+    stopGlobalListeners = null;
+  };
+}
+
+function subscribeTheme(listener: () => void) {
+  const wasEmpty = listeners.size === 0;
+  listeners.add(listener);
+  if (wasEmpty) {
+    const current = computeSnapshot();
+    applyDomTheme(current.preference, current.resolved);
+    startGlobalListeners();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && stopGlobalListeners) {
+      stopGlobalListeners();
+    }
   };
 }
 
@@ -114,8 +132,10 @@ export function setTheme(preference: ThemePreference) {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+      inMemoryPreference = null;
     } catch {
-      // Continua funcionando em memória se o storage estiver bloqueado.
+      // Continua funcionando em memória se o storage estiver bloqueado ou sem cota.
+      inMemoryPreference = preference;
     }
   }
   const next = computeSnapshot(preference);

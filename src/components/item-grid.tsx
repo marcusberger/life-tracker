@@ -70,7 +70,7 @@ export function ItemGrid({
             <Badge variant="secondary">{item.status}</Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            {item.progress !== undefined && <Progress value={item.progress} />}
+            {item.progress !== undefined && <Progress value={item.progress} aria-label={`Progresso de ${item.title}`} />}
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>{item.extra}</span>
               <span className="font-medium text-foreground tabular-nums">{formatHours(item.minutes)}</span>

@@ -14,7 +14,7 @@ const NAV_ITEMS = [
 ];
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 interface NavLinkProps {
@@ -26,8 +26,13 @@ interface NavLinkProps {
 
 function ActiveAwareLink({ href, className, activeClassName, children }: NavLinkProps) {
   const pathname = usePathname();
+  const active = isActive(pathname, href);
   return (
-    <Link href={href} className={cn(className, isActive(pathname, href) && activeClassName)}>
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(className, active && activeClassName)}
+    >
       {children}
     </Link>
   );

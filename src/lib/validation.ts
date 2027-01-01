@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACTIVITY_TYPES, ITEM_KIND_IDS } from "./item-kinds";
+import { CATEGORY_IDS } from "./types";
 
 /** Schemas de validação dos formulários (executados no servidor). */
 
@@ -124,7 +125,7 @@ export const weeklyGoalsSchema = z
     esporte: v.esporteHours * 60 + v.esporteMinutes,
   }))
   .superRefine((goals, ctx) => {
-    for (const cat of ["leitura", "jogos", "estudos", "esporte"] as const) {
+    for (const cat of CATEGORY_IDS) {
       if (goals[cat] > MAX_WEEK_MINUTES) {
         ctx.addIssue({ code: "custom", path: [cat], message: "O máximo por categoria é 168 horas." });
       }

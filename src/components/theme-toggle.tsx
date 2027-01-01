@@ -15,7 +15,7 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   return (
     <div
-      role="radiogroup"
+      role="group"
       aria-label="Tema de cores"
       className={cn("inline-flex items-center gap-0.5 rounded-lg border bg-muted/60 p-0.5", className)}
     >
@@ -25,8 +25,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           <button
             key={value}
             type="button"
-            role="radio"
-            aria-checked={active}
+            aria-pressed={active}
             aria-label={label}
             title={label}
             onClick={() => setTheme(value)}

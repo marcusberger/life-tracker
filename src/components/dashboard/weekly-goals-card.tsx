@@ -83,7 +83,7 @@ export function WeeklyGoalsCard({
                     )}
                   </div>
 
-                  <Progress value={Math.min(100, item.percent)} />
+                  <Progress value={Math.min(100, item.percent)} aria-label={`Progresso da meta de ${label}`} />
 
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                     <span>

@@ -59,19 +59,24 @@ export function Dashboard({
               <Flame className="size-4" />
               {streak} {streak === 1 ? "dia" : "dias"} seguidos
             </span>
-            <div className="inline-flex rounded-lg bg-muted p-1">
-              {PERIODS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setPeriod(p.id)}
-                  className={cn(
-                    "rounded-md px-3 py-1 text-sm text-muted-foreground transition-colors",
-                    period === p.id && "bg-background font-medium text-foreground shadow-sm",
-                  )}
-                >
-                  {p.label}
-                </button>
-              ))}
+            <div role="group" aria-label="Período" className="inline-flex rounded-lg bg-muted p-1">
+              {PERIODS.map((p) => {
+                const active = period === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPeriod(p.id)}
+                    className={cn(
+                      "rounded-md px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      active && "bg-background font-medium text-foreground shadow-sm",
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         }

@@ -18,7 +18,7 @@ import {
   studySchema,
   weeklyGoalsSchema,
 } from "./validation";
-import type { CategoryId } from "./types";
+import { CATEGORY_IDS, type CategoryId } from "./types";
 
 /**
  * Server Actions dos formulários. Todas validam a entrada no servidor e usam o
@@ -33,17 +33,21 @@ const DEMO_MODE: ActionState = {
 
 const GENERIC_ERROR = "Não foi possível salvar. Tente novamente.";
 
+const HIDDEN_ERROR_FIELDS = ["coverUrl", "kind", "progressBefore"] as const;
+
 function invalid(error: z.ZodError): ActionState {
   const flat = z.flattenError(error);
+  const fieldErrors: Record<string, string[] | undefined> = flat.fieldErrors;
+  const hiddenError = HIDDEN_ERROR_FIELDS.map((field) => fieldErrors[field]?.[0]).find(Boolean);
   return {
     ok: false,
-    message: flat.formErrors[0] ?? "Confira os campos destacados.",
-    fieldErrors: flat.fieldErrors,
+    message: flat.formErrors[0] ?? hiddenError ?? "Confira os campos destacados.",
+    fieldErrors,
   };
 }
 
-function invalidField(name: string, message: string): ActionState {
-  return { ok: false, message: "Confira os campos destacados.", fieldErrors: { [name]: [message] } };
+function invalidField(name: string, fieldMessage: string, formMessage = "Confira os campos destacados."): ActionState {
+  return { ok: false, message: formMessage, fieldErrors: { [name]: [fieldMessage] } };
 }
 
 function dbError(error: { message: string }, context: string): ActionState {
@@ -159,7 +163,9 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return invalid(parsed.error);
   const s = parsed.data;
 
-  if (!idSchema.safeParse(s.itemId).success) return { ok: false, message: "Escolha um item.", fieldErrors: { itemId: ["Escolha um item."] } };
+  if (!idSchema.safeParse(s.itemId).success) {
+    return invalidField("itemId", "Escolha um item.", "Escolha um item.");
+  }
 
   const { supabase } = await requireUser();
   if (s.date > todayISO()) return invalidField("date", "A data não pode estar no futuro.");
@@ -172,7 +178,7 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
     .maybeSingle<{ id: string; status: string; total_pages?: number | null }>();
   if (itemError) return dbError(itemError, "logSession(item)");
   if (!item) {
-    return { ok: false, message: "Item não encontrado. Ele pode ter sido excluído.", fieldErrors: { itemId: ["Item não encontrado."] } };
+    return invalidField("itemId", "Item não encontrado.", "Item não encontrado. Ele pode ter sido excluído.");
   }
 
   // Só grava o progresso se o usuário mexeu no campo: um formulário aberto há
@@ -321,8 +327,6 @@ export async function deleteActivity(id: string): Promise<ActionState> {
 // Metas semanais por categoria
 // ---------------------------------------------------------------------------
 
-const GOAL_CATEGORIES: readonly CategoryId[] = ["leitura", "jogos", "estudos", "esporte"];
-
 export async function saveWeeklyGoals(_prev: ActionState, formData: FormData): Promise<ActionState> {
   if (!isSupabaseConfigured) return DEMO_MODE;
 
@@ -336,7 +340,7 @@ export async function saveWeeklyGoals(_prev: ActionState, formData: FormData): P
   const toUpsert: { user_id: string; category: CategoryId; minutes: number; updated_at: string }[] = [];
   const toDelete: CategoryId[] = [];
 
-  for (const category of GOAL_CATEGORIES) {
+  for (const category of CATEGORY_IDS) {
     const minutes = goals[category];
     if (minutes > 0) {
       toUpsert.push({ user_id: user.id, category, minutes, updated_at: updatedAt });
@@ -355,7 +359,16 @@ export async function saveWeeklyGoals(_prev: ActionState, formData: FormData): P
 
   const results = await Promise.all(ops);
   const error = results.find((r) => r.error)?.error;
-  if (error) return dbError(error, "saveWeeklyGoals");
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") {
+      console.warn("[actions] Tabela weekly_goals ausente; execute supabase/migrations/0002_weekly_goals.sql.");
+      return {
+        ok: false,
+        message: "Tabela de metas semanais ausente no banco. Execute supabase/migrations/0002_weekly_goals.sql.",
+      };
+    }
+    return dbError(error, "saveWeeklyGoals");
+  }
 
   revalidateAll();
   return {

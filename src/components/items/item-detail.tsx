@@ -121,7 +121,7 @@ export async function ItemDetailView({ kind, id }: { kind: ItemKind; id: string 
           </CardHeader>
           {progress.value !== undefined && (
             <CardContent>
-              <Progress value={progress.value} />
+              <Progress value={progress.value} aria-label={`Progresso de ${item.title}`} />
             </CardContent>
           )}
         </Card>
