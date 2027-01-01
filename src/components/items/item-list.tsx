@@ -1,6 +1,7 @@
 import { Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { ActivityFormDialog } from "@/components/forms/activity-form-dialog";
 import { ConfirmDelete } from "@/components/forms/confirm-delete";
+import { DeleteItemButton } from "@/components/forms/delete-item-button";
 import { ItemFormDialog } from "@/components/forms/item-form-dialog";
 import { LogTimeDialog } from "@/components/forms/log-time-dialog";
 import { TimerItemButton } from "@/components/forms/timer-controls";
@@ -64,6 +65,7 @@ function toCard(kind: ItemKind, item: Book | Game | StudyTopic, minutes: number)
           }}
         />
         <TimerItemButton item={loggable} size="sm" />
+        <DeleteItemButton kind={kind} itemId={item.id} itemTitle={item.title} />
       </>
     ),
   };

@@ -190,6 +190,14 @@ export function clearTimer() {
   writeTimer(null);
 }
 
+/** Limpa o timer ativo caso ele pertença ao item informado (ex.: ao excluir o item). */
+export function clearTimerForItem(kind: ItemKind, id: string) {
+  const current = getTimerSnapshot();
+  if (current && current.item.kind === kind && current.item.id === id) {
+    writeTimer(null);
+  }
+}
+
 export function useActiveTimer(): ActiveTimer | null {
   return useSyncExternalStore(subscribeTimer, getTimerSnapshot, getServerTimerSnapshot);
 }

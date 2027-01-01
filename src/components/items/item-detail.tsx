@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Pencil, Trash2 } from "lucide-react";
 import { BookCover } from "@/components/book-cover";
 import { ConfirmDelete } from "@/components/forms/confirm-delete";
+import { DeleteItemButton } from "@/components/forms/delete-item-button";
 import { ItemFormDialog } from "@/components/forms/item-form-dialog";
 import { LogTimeDialog } from "@/components/forms/log-time-dialog";
 import { TimerItemButton } from "@/components/forms/timer-controls";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { deleteItem, deleteSession } from "@/lib/actions";
+import { deleteSession } from "@/lib/actions";
 import { CATEGORY_BY_ID } from "@/lib/categories";
 import { HISTORY_LIMIT, getItemDetail } from "@/lib/data";
 import { formatHours, parseISODate } from "@/lib/dates";
@@ -95,12 +96,7 @@ export async function ItemDetailView({ kind, id }: { kind: ItemKind; id: string 
               ),
             }}
           />
-          <ConfirmDelete
-            action={deleteItem.bind(null, kind, item.id)}
-            title={`Excluir ${meta.noun}?`}
-            description={`"${item.title}" e todos os registros de tempo dele serão excluídos. Isso não pode ser desfeito.`}
-            trigger={{ variant: "ghost", size: "icon", "aria-label": `Excluir ${meta.noun}`, children: <Trash2 /> }}
-          />
+          <DeleteItemButton kind={kind} itemId={item.id} itemTitle={item.title} redirectToList size="icon" />
         </div>
       </div>
 

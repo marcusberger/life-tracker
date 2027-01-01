@@ -136,8 +136,12 @@ export async function saveItem(
   return { ok: true, message: id === null ? `${capitalize(noun)} cadastrado.` : "Alterações salvas." };
 }
 
-/** Exclui um item (e, em cascata, os registros de tempo dele) e volta para a lista. */
-export async function deleteItem(kind: ItemKind, id: string): Promise<ActionState> {
+/**
+ * Exclui um item (e, em cascata, os registros de tempo dele).
+ * Na página de detalhes (`redirectToList = true`), volta para a lista;
+ * nos cards das listas (`false`), apenas revalida e retorna a confirmação.
+ */
+export async function deleteItem(kind: ItemKind, id: string, redirectToList = true): Promise<ActionState> {
   if (!isSupabaseConfigured) return DEMO_MODE;
   if (!kindSchema.safeParse(kind).success || !idSchema.safeParse(id).success) {
     return { ok: false, message: "Item não encontrado." };
@@ -149,7 +153,10 @@ export async function deleteItem(kind: ItemKind, id: string): Promise<ActionStat
   if (!data?.length) return { ok: false, message: "Item não encontrado." };
 
   revalidateAll();
-  redirect(ITEM_KINDS[kind].href);
+  if (redirectToList !== false) {
+    redirect(ITEM_KINDS[kind].href);
+  }
+  return { ok: true, message: `${capitalize(ITEM_KINDS[kind].noun)} excluído.` };
 }
 
 // ---------------------------------------------------------------------------
