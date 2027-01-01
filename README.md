@@ -9,7 +9,7 @@ com um dashboard de horas dedicadas a cada atividade.
 - Tailwind CSS + shadcn/ui
 - Supabase (Postgres + Auth)
 - Recharts (gráficos)
-- Serwist (PWA)
+- PWA instalável (Web App Manifest + Service Worker)
 - Deploy: Vercel
 
 ## Roadmap (MVP)

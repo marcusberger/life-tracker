@@ -100,7 +100,7 @@ export function Sidebar({ signOutAction }: { signOutAction?: () => Promise<void>
 
 export function MobileHeader({ signOutAction }: { signOutAction?: () => Promise<void> }) {
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 px-4 py-2.5 backdrop-blur md:hidden">
+    <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 backdrop-blur md:hidden">
       <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
         <Timer className="size-4" />
         Life Tracker
