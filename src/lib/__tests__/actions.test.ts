@@ -62,6 +62,18 @@ describe("Server Actions", () => {
     expect(res.message).toContain("Modo de exemplo");
   });
 
+  it("orienta a rodar a migration 0003 quando o banco rejeita a constraint de status", async () => {
+    const select = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "23514", message: 'new row for relation "books" violates check constraint "books_status_check"' },
+    });
+    mockSupabase = { from: vi.fn(() => ({ insert: vi.fn(() => ({ select })) })) };
+
+    const res = await saveItem("book", null, IDLE_STATE, formDataOf({ title: "Livro X", status: "abandonado" }));
+    expect(res.ok).toBe(false);
+    expect(res.message).toContain("0003_abandoned_status.sql");
+  });
+
   describe("deleteItem", () => {
     it("revalida e retorna confirmação sem redirecionar quando redirectToList = false", async () => {
       const select = vi.fn().mockResolvedValue({ data: [{ id: VALID_ID }], error: null });
@@ -146,6 +158,47 @@ describe("Server Actions", () => {
         message: "Tempo registrado e status alterado para Lendo.",
       });
       expect(update).toHaveBeenCalledWith({ status: "lendo" });
+    });
+
+    it("retoma automaticamente um item abandonado ao registrar novo tempo nele", async () => {
+      const updateSelect = vi.fn().mockResolvedValue({ data: [{ id: VALID_ID }], error: null });
+      const updateEqStatus = vi.fn(() => ({ select: updateSelect }));
+      const updateEqId = vi.fn(() => ({ eq: updateEqStatus }));
+      const update = vi.fn(() => ({ eq: updateEqId }));
+
+      const maybeSingle = vi.fn().mockResolvedValue({
+        data: { id: VALID_ID, status: "abandonado" },
+        error: null,
+      });
+
+      mockSupabase = {
+        from: vi.fn((table: string) => {
+          if (table === "sessions") return { insert: vi.fn().mockResolvedValue({ error: null }) };
+          return {
+            select: () => ({ eq: () => ({ maybeSingle }) }),
+            update,
+          };
+        }),
+      };
+
+      const res = await logSession(
+        IDLE_STATE,
+        formDataOf({
+          kind: "game",
+          itemId: VALID_ID,
+          date: "2027-01-10",
+          hours: "1",
+          minutes: "0",
+          progress: "35",
+          progressBefore: "35",
+        }),
+      );
+
+      expect(res).toEqual({
+        ok: true,
+        message: "Tempo registrado e status alterado para Jogando.",
+      });
+      expect(update).toHaveBeenCalledWith({ status: "jogando" });
     });
 
     it("marca livro como lido ao alcançar total_pages", async () => {

@@ -128,7 +128,16 @@ export async function saveItem(
   const table = supabase.from(ITEM_TABLE[kind]);
   const { data, error } =
     id === null ? await table.insert(parsed.row).select("id") : await table.update(parsed.row).eq("id", id).select("id");
-  if (error) return dbError(error, `saveItem(${kind})`);
+  if (error) {
+    if (error.code === "23514" && error.message.includes("status")) {
+      console.warn("[actions] Constraint de status desatualizada; execute supabase/migrations/0003_abandoned_status.sql.");
+      return {
+        ok: false,
+        message: "Status ainda não habilitado no banco. Execute supabase/migrations/0003_abandoned_status.sql.",
+      };
+    }
+    return dbError(error, `saveItem(${kind})`);
+  }
   if (!data?.length) return { ok: false, message: "Item não encontrado." };
 
   revalidateAll();
@@ -218,7 +227,7 @@ export async function logSession(_prev: ActionState, formData: FormData): Promis
   let nextStatus: string | undefined;
   if (reachedCompletion && item.status !== meta.doneStatus) {
     nextStatus = meta.doneStatus;
-  } else if (!reachedCompletion && item.status === meta.idleStatus) {
+  } else if (!reachedCompletion && (item.status === meta.idleStatus || item.status === meta.abandonedStatus)) {
     nextStatus = meta.activeStatus;
   }
 

@@ -73,7 +73,7 @@ function LogTimeForm({
 
   const [selectedKey, setSelectedKey] = useState(() => {
     if (fixedItem) return loggableItemKey(fixedItem);
-    const first = items.find((i) => !i.done) ?? items[0];
+    const first = items.find((i) => !i.done && !i.abandoned) ?? items[0];
     return first ? loggableItemKey(first) : "";
   });
   const selected = fixedItem ?? items.find((i) => loggableItemKey(i) === selectedKey);

@@ -11,7 +11,7 @@ export interface Session {
   minutes: number;
 }
 
-export type BookStatus = "quero-ler" | "lendo" | "lido";
+export type BookStatus = "quero-ler" | "lendo" | "lido" | "abandonado";
 export interface Book {
   id: string;
   title: string;
@@ -23,7 +23,7 @@ export interface Book {
   coverUrl?: string;
 }
 
-export type GameStatus = "backlog" | "jogando" | "zerado";
+export type GameStatus = "backlog" | "jogando" | "zerado" | "abandonado";
 export interface Game {
   id: string;
   title: string;
@@ -33,7 +33,7 @@ export interface Game {
   progress: number;
 }
 
-export type StudyStatus = "estudando" | "pausado" | "concluido";
+export type StudyStatus = "estudando" | "pausado" | "concluido" | "abandonado";
 export interface StudyTopic {
   id: string;
   title: string;

@@ -36,7 +36,7 @@ export const bookSchema = z
   .object({
     title: requiredText(200, "o título"),
     author: optionalText(200),
-    status: z.enum(["quero-ler", "lendo", "lido"], { error: "Status inválido." }),
+    status: z.enum(["quero-ler", "lendo", "lido", "abandonado"], { error: "Status inválido." }),
     pagesRead: optionalInt(0, 100_000).transform((v) => v ?? 0),
     totalPages: optionalInt(1, 100_000),
     coverUrl: z.preprocess(emptyToUndefined, z.string().regex(OPEN_LIBRARY_COVER, "Capa inválida.").optional()),
@@ -49,13 +49,13 @@ export const bookSchema = z
 export const gameSchema = z.object({
   title: requiredText(200, "o título"),
   platform: optionalText(100),
-  status: z.enum(["backlog", "jogando", "zerado"], { error: "Status inválido." }),
+  status: z.enum(["backlog", "jogando", "zerado", "abandonado"], { error: "Status inválido." }),
   progress: optionalInt(0, 100).transform((v) => v ?? 0),
 });
 
 export const studySchema = z.object({
   title: requiredText(200, "o tópico"),
-  status: z.enum(["estudando", "pausado", "concluido"], { error: "Status inválido." }),
+  status: z.enum(["estudando", "pausado", "concluido", "abandonado"], { error: "Status inválido." }),
   progress: optionalInt(0, 100).transform((v) => v ?? 0),
 });
 

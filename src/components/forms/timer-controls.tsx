@@ -129,7 +129,7 @@ function StartTimerDialog({ items, trigger }: { items: LoggableItem[]; trigger: 
 function StartTimerForm({ items, onStarted }: { items: LoggableItem[]; onStarted: () => void }) {
   const uid = useId();
   const [selectedKey, setSelectedKey] = useState(() => {
-    const first = items.find((i) => !i.done) ?? items[0];
+    const first = items.find((i) => !i.done && !i.abandoned) ?? items[0];
     return first ? loggableItemKey(first) : "";
   });
 

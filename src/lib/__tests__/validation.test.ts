@@ -81,10 +81,14 @@ describe("validation schemas", () => {
   });
 
   describe("gameSchema e studySchema", () => {
-    it("valida limites de 0 a 100% no progresso", () => {
+    it("valida limites de 0 a 100% no progresso e aceita status abandonado nas três categorias", () => {
       expect(gameSchema.parse({ title: "Hades II", status: "jogando", progress: "75" }).progress).toBe(75);
       expect(gameSchema.safeParse({ title: "Hades II", status: "jogando", progress: "101" }).success).toBe(false);
       expect(studySchema.safeParse({ title: "SQL", status: "estudando", progress: "-1" }).success).toBe(false);
+
+      expect(bookSchema.safeParse({ title: "Livro X", status: "abandonado" }).success).toBe(true);
+      expect(gameSchema.safeParse({ title: "Jogo X", status: "abandonado" }).success).toBe(true);
+      expect(studySchema.safeParse({ title: "Tópico X", status: "abandonado" }).success).toBe(true);
     });
   });
 

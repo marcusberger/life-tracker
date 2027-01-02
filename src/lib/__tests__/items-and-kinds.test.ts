@@ -21,18 +21,22 @@ describe("items e item-kinds", () => {
     expect(statusLabel("quero-ler")).toBe("Quero ler");
     expect(statusLabel("zerado")).toBe("Zerado");
     expect(statusLabel("concluido")).toBe("Concluído");
+    expect(statusLabel("abandonado")).toBe("Abandonado");
     expect(statusLabel("custom")).toBe("custom");
   });
 
-  it("ordena status colocando em andamento primeiro, pendente/pausado em segundo e concluído por último", () => {
+  it("ordena status colocando em andamento primeiro, pendente/pausado, concluído e abandonado por último", () => {
     expect(statusRank("book", "lendo")).toBeLessThan(statusRank("book", "quero-ler"));
     expect(statusRank("book", "quero-ler")).toBeLessThan(statusRank("book", "lido"));
+    expect(statusRank("book", "lido")).toBeLessThan(statusRank("book", "abandonado"));
 
     expect(statusRank("game", "jogando")).toBeLessThan(statusRank("game", "backlog"));
     expect(statusRank("game", "backlog")).toBeLessThan(statusRank("game", "zerado"));
+    expect(statusRank("game", "zerado")).toBeLessThan(statusRank("game", "abandonado"));
 
     expect(statusRank("study", "estudando")).toBeLessThan(statusRank("study", "pausado"));
     expect(statusRank("study", "pausado")).toBeLessThan(statusRank("study", "concluido"));
+    expect(statusRank("study", "concluido")).toBeLessThan(statusRank("study", "abandonado"));
   });
 
   it("converte livros, jogos e estudos para LoggableItem", () => {
@@ -81,6 +85,17 @@ describe("items e item-kinds", () => {
       title: "Hollow Knight",
       done: true,
       progress: 100,
+    });
+
+    expect(
+      toLoggable("study", { id: "s1", title: "Rust", status: "abandonado", progress: 30 }),
+    ).toEqual({
+      kind: "study",
+      id: "s1",
+      title: "Rust",
+      done: false,
+      abandoned: true,
+      progress: 30,
     });
   });
 });
