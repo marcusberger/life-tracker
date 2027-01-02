@@ -35,7 +35,7 @@ export function LoggableItemSelect({
             {group.map((i) => (
               <NativeSelectOption key={i.id} value={loggableItemKey(i)}>
                 {i.title}
-                {i.done ? " (concluído)" : ""}
+                {i.done ? " (concluído)" : i.abandoned ? " (abandonado)" : ""}
               </NativeSelectOption>
             ))}
           </NativeSelectOptGroup>

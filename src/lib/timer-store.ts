@@ -63,6 +63,7 @@ function parseStoredTimer(raw: string | null): ActiveTimer | null {
         id: item.id,
         title: item.title,
         done: item.done,
+        ...(item.abandoned === true ? { abandoned: true } : {}),
         progress: item.progress,
         totalPages,
       },

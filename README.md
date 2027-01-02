@@ -64,6 +64,7 @@ Abra [http://localhost:3000](http://localhost:3000) no navegador.
    No menu lateral do Supabase, abra o **SQL Editor**, clique em **New query**, cole o conteúdo integral de cada arquivo abaixo e clique em **Run**, **respeitando esta ordem**:
    1. [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) *(tabelas principais, RLS e views `daily_totals` / `item_totals`)*
    2. [`supabase/migrations/0002_weekly_goals.sql`](supabase/migrations/0002_weekly_goals.sql) *(tabela e RLS de metas semanais)*
+   3. [`supabase/migrations/0003_abandoned_status.sql`](supabase/migrations/0003_abandoned_status.sql) *(status `abandonado` nas tabelas de livros, jogos e estudos)*
 
 5. **Copie as chaves do projeto para o `.env.local`:**
    - `NEXT_PUBLIC_SUPABASE_URL`: vá em **Project Settings → Data API** (ou **General**) e copie a **Project URL** base.
@@ -109,10 +110,12 @@ Abra [http://localhost:3000](http://localhost:3000) no navegador.
 ## Scripts disponíveis
 
 ```bash
-npm run dev     # Servidor de desenvolvimento com Turbopack (http://localhost:3000)
-npm run build   # Build otimizado de produção (também ativa o Service Worker do PWA)
-npm run start   # Inicia o servidor de produção localmente após o build
-npm run lint    # Executa a verificação do ESLint
+npm run dev         # Servidor de desenvolvimento com Turbopack (http://localhost:3000)
+npm run build       # Build otimizado de produção (também ativa o Service Worker do PWA)
+npm run start       # Inicia o servidor de produção localmente após o build
+npm run lint        # Executa a verificação do ESLint
+npm test            # Executa a suíte de testes unitários (Vitest)
+npm run test:watch  # Executa os testes em modo contínuo (watch)
 ```
 
 ## Estrutura do projeto

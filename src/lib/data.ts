@@ -272,8 +272,16 @@ export async function getItemDetail<K extends ItemKind>(kind: K, id: string): Pr
   };
 }
 
+function loggableGroupRank(item: LoggableItem): number {
+  if (item.abandoned) return 2;
+  if (item.done) return 1;
+  return 0;
+}
+
 function sortLoggable(items: LoggableItem[]) {
-  return items.sort((a, b) => Number(a.done) - Number(b.done) || a.title.localeCompare(b.title, "pt-BR"));
+  return items.sort(
+    (a, b) => loggableGroupRank(a) - loggableGroupRank(b) || a.title.localeCompare(b.title, "pt-BR"),
+  );
 }
 
 /** Todos os livros, jogos e tópicos, para o formulário de registro rápido. */
