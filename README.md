@@ -109,10 +109,12 @@ Abra [http://localhost:3000](http://localhost:3000) no navegador.
 ## Scripts disponíveis
 
 ```bash
-npm run dev     # Servidor de desenvolvimento com Turbopack (http://localhost:3000)
-npm run build   # Build otimizado de produção (também ativa o Service Worker do PWA)
-npm run start   # Inicia o servidor de produção localmente após o build
-npm run lint    # Executa a verificação do ESLint
+npm run dev         # Servidor de desenvolvimento com Turbopack (http://localhost:3000)
+npm run build       # Build otimizado de produção (também ativa o Service Worker do PWA)
+npm run start       # Inicia o servidor de produção localmente após o build
+npm run lint        # Executa a verificação do ESLint
+npm test            # Executa a suíte de testes unitários (Vitest)
+npm run test:watch  # Executa os testes em modo contínuo (watch)
 ```
 
 ## Estrutura do projeto

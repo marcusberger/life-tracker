@@ -50,8 +50,9 @@ function applyDomTheme(preference: ThemePreference, resolved: ResolvedTheme) {
   root.style.colorScheme = isDark ? "dark" : "light";
 
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    if (preference === "system" && meta.media) {
-      meta.content = meta.media.includes("dark") ? "#0a0a0a" : "#ffffff";
+    const media = meta.getAttribute("media");
+    if (preference === "system" && media) {
+      meta.content = media.includes("dark") ? "#0a0a0a" : "#ffffff";
     } else {
       meta.content = isDark ? "#0a0a0a" : "#ffffff";
     }
